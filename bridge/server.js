@@ -15,7 +15,9 @@ function sendJson(res, status, value) {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff'
+    'x-content-type-options': 'nosniff',
+    'access-control-allow-origin': 'null',
+    'vary': 'origin'
   });
   res.end(body);
 }
@@ -95,7 +97,7 @@ async function callOpenAI(apiKey, model, prompt, context, mode) {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
-      max_tokens: 1200,
+      max_completion_tokens: 1200,
       messages: [
         { role: 'system', content: makeSystemPrompt(context, mode) },
         { role: 'user', content: prompt }
