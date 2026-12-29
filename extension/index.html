@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open AE Agent</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>Open AE</strong> <span>Agent</span></div>
+    <span id="status" class="status">Bridge offline</span>
+  </header>
+  <main>
+    <section class="settings">
+      <label>Provider
+        <select id="provider"><option value="anthropic">Anthropic</option><option value="openai">OpenAI</option></select>
+      </label>
+      <label>Model
+        <input id="model" value="claude-sonnet-4-20250514" maxlength="120">
+      </label>
+      <label>API key <span class="hint">session only</span>
+        <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your provider key">
+      </label>
+    </section>
+    <nav class="toolbar" aria-label="Assistant mode">
+      <button id="chatMode" class="mode active" type="button">Chat</button>
+      <button id="agentMode" class="mode" type="button">Agent</button>
+      <button id="contextButton" class="small" type="button">Read AE context</button>
+    </nav>
+    <div id="contextSummary" class="context-summary">No composition context loaded.</div>
+    <section id="messages" class="messages" aria-live="polite">
+      <div class="bubble assistant">Ask about your project in Chat, or switch to Agent to propose a supported After Effects action.</div>
+    </section>
+    <form id="promptForm" class="composer">
+      <textarea id="prompt" rows="3" maxlength="8000" placeholder="Describe what you want to do…" required></textarea>
+      <div class="composer-footer">
+        <span class="hint">Agent actions require your approval.</span>
+        <button id="sendButton" class="send" type="submit">Send</button>
+      </div>
+    </form>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
