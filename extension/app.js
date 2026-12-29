@@ -34,7 +34,7 @@
   }
 
   function quoteForJsx(value) {
-    return JSON.stringify(value).replace(/\\u2028|\\u2029/g, ' ');
+    return JSON.stringify(value).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   }
 
   async function loadHost() {
@@ -50,15 +50,18 @@
   }
 
   async function checkBridge() {
+    const bridgeToken = $('bridgeToken').value;
+    if (!bridgeToken) return setStatus('Enter bridge token', false);
     try {
-      const response = await fetch('http://127.0.0.1:8787/health');
-      if (!response.ok) throw new Error('Bridge offline');
+      const response = await fetch('http://127.0.0.1:8787/health', { headers: { 'x-open-ae-token': bridgeToken } });
+      if (!response.ok) throw new Error('Bridge offline or token rejected');
       setStatus('Bridge connected', true);
     } catch {
-      setStatus('Bridge offline', false);
+      setStatus('Bridge offline or token rejected', false);
     }
   }
 
+  $('bridgeToken').addEventListener('input', checkBridge);
   $('provider').addEventListener('change', () => {
     $('model').value = $('provider').value === 'anthropic' ? 'claude-sonnet-4-20250514' : 'gpt-4.1-mini';
   });
@@ -116,7 +119,9 @@
     event.preventDefault();
     const prompt = $('prompt').value.trim();
     const apiKey = $('apiKey').value;
+    const bridgeToken = $('bridgeToken').value;
     if (!prompt) return;
+    if (!bridgeToken) return addBubble('Enter the bridge pairing token from the bridge terminal.', 'assistant error');
     if (!apiKey) return addBubble('Enter your provider API key first. It is not saved by this panel.', 'assistant error');
     addBubble(prompt, 'user');
     $('prompt').value = '';
@@ -125,7 +130,7 @@
     try {
       const response = await fetch('http://127.0.0.1:8787/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-open-ae-token': bridgeToken },
         body: JSON.stringify({
           provider: $('provider').value,
           apiKey,

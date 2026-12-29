@@ -2,16 +2,32 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { actionIsValid, parsePlan, tokenMatches } = require('../bridge/server.js');
 
-const serverSource = require('node:fs').readFileSync(require('node:path').join(__dirname, '../bridge/server.js'), 'utf8');
-
-// Keep the bridge's action allowlist and input validation visible to regression tests.
-test('agent action allowlist excludes arbitrary script execution', () => {
-  assert.match(serverSource, /new Set\(\['create_text', 'create_solid'\]\)/);
-  assert.doesNotMatch(serverSource, /new Set\([^\n]*eval|execute_code|run_script/);
+test('agent action allowlist accepts only bounded text and solid actions', () => {
+  assert.equal(actionIsValid({ type: 'create_text', args: { text: 'Hello' } }), true);
+  assert.equal(actionIsValid({ type: 'create_solid', args: { name: 'Background', color: '#aabbcc' } }), true);
+  assert.equal(actionIsValid({ type: 'execute_code', args: { code: 'app.quit()' } }), false);
+  assert.equal(actionIsValid({ type: 'create_text', args: { text: 'x'.repeat(501) } }), false);
+  assert.equal(actionIsValid({ type: 'create_solid', args: { name: 'Solid', color: 'red' } }), false);
 });
 
-test('solid actions require a six-digit hex color and bounded name', () => {
-  assert.match(serverSource, /\^#\[0-9a-f\]\{6\}\$/i);
-  assert.match(serverSource, /args\.name\.length <= 120/);
+test('parsePlan drops unsupported actions and caps the action count', () => {
+  const plan = parsePlan(JSON.stringify({
+    reply: 'Ready',
+    actions: [
+      { type: 'create_text', args: { text: 'Title' } },
+      { type: 'delete_project', args: {} },
+      ...Array.from({ length: 5 }, (_, i) => ({ type: 'create_solid', args: { name: `Solid ${i}`, color: '#112233' } }))
+    ]
+  }));
+  assert.equal(plan.reply, 'Ready');
+  assert.equal(plan.actions.length, 4);
+  assert.equal(plan.actions.every(action => ['create_text', 'create_solid'].includes(action.type)), true);
+});
+
+test('pairing token comparison rejects missing and unequal tokens', () => {
+  assert.equal(tokenMatches('a'.repeat(32), 'a'.repeat(32)), true);
+  assert.equal(tokenMatches('a'.repeat(32), 'b'.repeat(32)), false);
+  assert.equal(tokenMatches(undefined, 'a'.repeat(32)), false);
 });

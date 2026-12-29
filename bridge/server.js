@@ -1,11 +1,14 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const http = require('node:http');
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY_BYTES = 24 * 1024;
 const ALLOWED_ORIGINS = new Set(['null']);
+const BRIDGE_TOKEN = process.env.OEA_BRIDGE_TOKEN || crypto.randomBytes(32).toString('hex');
+if (BRIDGE_TOKEN.length < 32) throw new Error('OEA_BRIDGE_TOKEN must be at least 32 characters.');
 
 const ACTIONS = new Set(['create_text', 'create_solid']);
 
@@ -20,6 +23,13 @@ function sendJson(res, status, value) {
     'vary': 'origin'
   });
   res.end(body);
+}
+
+function tokenMatches(supplied, expected) {
+  if (typeof supplied !== 'string' || typeof expected !== 'string') return false;
+  const suppliedBytes = Buffer.from(supplied);
+  const expectedBytes = Buffer.from(expected);
+  return suppliedBytes.length === expectedBytes.length && crypto.timingSafeEqual(suppliedBytes, expectedBytes);
 }
 
 function readJson(req) {
@@ -130,8 +140,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'access-control-allow-origin': 'null', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'vary': 'origin' });
+    res.writeHead(204, {
+      'access-control-allow-origin': 'null',
+      'access-control-allow-methods': 'POST, GET, OPTIONS',
+      'access-control-allow-headers': 'content-type, x-open-ae-token',
+      'vary': 'origin'
+    });
     res.end();
+    return;
+  }
+  if (!tokenMatches(req.headers['x-open-ae-token'], BRIDGE_TOKEN)) {
+    sendJson(res, 401, { error: 'Enter the bridge pairing token shown in the bridge terminal.' });
     return;
   }
   if (req.method === 'GET' && req.url === '/health') {
@@ -163,6 +182,11 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`Open AE Agent bridge listening on http://${HOST}:${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    console.log(`Open AE Agent bridge listening on http://${HOST}:${PORT}`);
+    console.log(`Bridge pairing token (enter in panel): ${BRIDGE_TOKEN}`);
+  });
+}
+
+module.exports = { actionIsValid, parsePlan, tokenMatches };
